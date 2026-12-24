@@ -14,7 +14,7 @@ const STATUS_MESSAGES = {
 export function CopyMessageButton({ text }: { text: string }) {
   const { status, copy } = useCopyMessage(text);
   const copied = status === 'copied';
-  const hint = useCopyHint(!copied);
+  const hint = useCopyHint(status === 'idle');
   const portalTarget =
     hint.buttonRef.current?.closest('.chat-screen') ?? document.body;
 
@@ -26,7 +26,8 @@ export function CopyMessageButton({ text }: { text: string }) {
         onMouseEnter={hint.showHover}
         onMouseLeave={(event) => {
           if (
-            !hint.hintRef.current?.contains(event.relatedTarget as Node | null)
+            !(event.relatedTarget instanceof Node) ||
+            !hint.hintRef.current?.contains(event.relatedTarget)
           )
             hint.setHovered(false);
         }}
@@ -58,9 +59,8 @@ export function CopyMessageButton({ text }: { text: string }) {
             onMouseEnter={hint.showHover}
             onMouseLeave={(event) => {
               if (
-                !hint.buttonRef.current?.contains(
-                  event.relatedTarget as Node | null,
-                )
+                !(event.relatedTarget instanceof Node) ||
+                !hint.buttonRef.current?.contains(event.relatedTarget)
               )
                 hint.setHovered(false);
             }}

@@ -264,6 +264,46 @@ test('keeps the copy button under the pointer when its hint appears', async ({
     ),
   ).toBe('A synthetic response.');
 });
+test('keeps the clipboard error readable and allows retry', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    let attempts = 0;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          if (++attempts === 1) throw new Error('Clipboard unavailable');
+        },
+      },
+    });
+  });
+  await page.route('**/api/auth/session', (route) =>
+    route.fulfill({
+      json: { user: { id: 'user', email: 'reader@example.test' } },
+    }),
+  );
+  await page.route('**/api/chat/messages', (route) =>
+    route.fulfill({ json: { answer: 'A synthetic response.' } }),
+  );
+  await page.goto('/');
+  await page
+    .getByRole('textbox', { name: 'Message OpenMind' })
+    .fill('Question');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  const copy = page.getByRole('button', { name: 'Copy response' });
+  await copy.focus();
+  await expect(page.locator('.message-copy-hint')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: 'Could not copy message. Please try again.' }),
+  ).toBeVisible();
+  await expect(page.locator('.message-copy-hint')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+});
 test('renders registration, validates the password and returns to sign-in', async ({
   page,
 }) => {

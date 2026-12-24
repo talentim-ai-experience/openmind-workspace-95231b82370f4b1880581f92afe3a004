@@ -43,6 +43,10 @@ describe('CopyMessageButton', () => {
           : undefined;
       vi.stubGlobal('navigator', { clipboard });
       render(<CopyMessageButton text="Response" />);
+      fireEvent.mouseOver(
+        screen.getByRole('button', { name: 'Copy response' }),
+      );
+      expect(document.querySelector('.message-copy-hint')).toBeTruthy();
       await act(async () =>
         fireEvent.click(screen.getByRole('button', { name: 'Copy response' })),
       );
@@ -50,6 +54,34 @@ describe('CopyMessageButton', () => {
         'Could not copy message. Please try again.',
       );
       expect(screen.queryByRole('button', { name: 'Copied' })).toBeNull();
+      expect(document.querySelector('.message-copy-hint')).toBeNull();
     },
   );
+
+  it.each(['button', 'hint'])(
+    'hides the hint when leaving the %s for the window',
+    (source) => {
+      render(<CopyMessageButton text="Response" />);
+      const button = screen.getByRole('button', { name: 'Copy response' });
+      fireEvent.mouseOver(button);
+      const hint = document.querySelector('.message-copy-hint');
+      expect(hint).toBeTruthy();
+      const target = source === 'button' ? button : hint!;
+      if (source === 'hint')
+        fireEvent.mouseOver(hint!, { relatedTarget: button });
+      fireEvent.mouseOut(target);
+      expect(document.querySelector('.message-copy-hint')).toBeNull();
+    },
+  );
+
+  it('keeps the hint visible while moving between the button and hint', () => {
+    render(<CopyMessageButton text="Response" />);
+    const button = screen.getByRole('button', { name: 'Copy response' });
+    fireEvent.mouseOver(button);
+    const hint = document.querySelector('.message-copy-hint')!;
+    fireEvent.mouseOut(button, { relatedTarget: hint });
+    expect(document.querySelector('.message-copy-hint')).toBeTruthy();
+    fireEvent.mouseOut(hint, { relatedTarget: button });
+    expect(document.querySelector('.message-copy-hint')).toBeTruthy();
+  });
 });
