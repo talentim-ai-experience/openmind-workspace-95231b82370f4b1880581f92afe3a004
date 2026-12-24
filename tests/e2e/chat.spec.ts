@@ -51,7 +51,9 @@ test('keeps context in memory and clears it on refresh without losing the sessio
   await composer.focus();
   await page.keyboard.press('Shift+Tab');
   await expect(copy).toBeFocused();
-  await expect(copy.getByText('Copy response')).toBeVisible();
+  await expect(page.locator('.message-copy-hint')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.message-copy-hint')).toHaveCount(0);
   await page.keyboard.press('Shift+Tab');
   await expect(unhelpful).toBeFocused();
   await page.keyboard.press('Shift+Tab');
@@ -193,7 +195,7 @@ test('keeps copy feedback usable at laptop and narrow widths with larger text', 
     await page.getByRole('textbox', { name: 'Message OpenMind' }).focus();
     await page.keyboard.press('Shift+Tab');
     await expect(copy).toBeFocused();
-    await expect(copy.getByText('Copy response')).toBeVisible();
+    await expect(page.locator('.message-copy-hint')).toBeVisible();
     await page.keyboard.press('Enter');
     const copied = page.getByRole('button', { name: 'Copied' });
     await expect(copied).toBeVisible();
@@ -207,6 +209,60 @@ test('keeps copy feedback usable at laptop and narrow widths with larger text', 
     );
     await expect(copy).toBeVisible({ timeout: 5000 });
   }
+});
+test('keeps the copy button under the pointer when its hint appears', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          (window as unknown as { copiedText: string }).copiedText = text;
+        },
+      },
+    });
+  });
+  await page.route('**/api/auth/session', (route) =>
+    route.fulfill({
+      json: { user: { id: 'user', email: 'reader@example.test' } },
+    }),
+  );
+  await page.route('**/api/chat/messages', (route) =>
+    route.fulfill({ json: { answer: 'A synthetic response.' } }),
+  );
+  await page.goto('/');
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '24px';
+  });
+  await page
+    .getByRole('textbox', { name: 'Message OpenMind' })
+    .fill('Question');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  const copy = page.getByRole('button', { name: 'Copy response' });
+  await expect(copy).toBeVisible();
+  const before = await copy.boundingBox();
+  expect(before).not.toBeNull();
+  await page.mouse.move(
+    before!.x + before!.width / 2,
+    before!.y + before!.height / 2,
+  );
+  await expect(page.locator('.message-copy-hint')).toBeVisible();
+  for (let frame = 0; frame < 8; frame++) {
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    expect(await copy.boundingBox()).toEqual(before);
+  }
+  await page.mouse.click(
+    before!.x + before!.width / 2,
+    before!.y + before!.height / 2,
+  );
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { copiedText: string }).copiedText,
+    ),
+  ).toBe('A synthetic response.');
 });
 test('renders registration, validates the password and returns to sign-in', async ({
   page,

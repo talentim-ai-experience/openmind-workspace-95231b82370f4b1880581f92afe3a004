@@ -1,7 +1,9 @@
 import { Check, Copy } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { Button } from '../../../components/system';
 import { CHAT_COPY as COPY } from '../constants/copy';
 import { useCopyMessage } from '../hooks/use-copy-message';
+import { useCopyHint } from '../hooks/use-copy-hint';
 
 const STATUS_MESSAGES = {
   idle: '',
@@ -12,30 +14,61 @@ const STATUS_MESSAGES = {
 export function CopyMessageButton({ text }: { text: string }) {
   const { status, copy } = useCopyMessage(text);
   const copied = status === 'copied';
+  const hint = useCopyHint(!copied);
+  const portalTarget =
+    hint.buttonRef.current?.closest('.chat-screen') ?? document.body;
 
   return (
     <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="message-copy-button"
-        aria-label={copied ? COPY.messageCopied : COPY.copyMessage}
-        onClick={() => void copy()}
+      <span
+        ref={hint.buttonRef}
+        className="message-copy-anchor"
+        onMouseEnter={hint.showHover}
+        onMouseLeave={(event) => {
+          if (
+            !hint.hintRef.current?.contains(event.relatedTarget as Node | null)
+          )
+            hint.setHovered(false);
+        }}
+        onFocus={hint.showFocus}
+        onBlur={() => hint.setFocused(false)}
       >
-        {copied ? (
-          <Check size={16} aria-hidden="true" />
-        ) : (
-          <Copy size={16} aria-hidden="true" />
-        )}
-        {copied ? (
-          <span aria-hidden="true">{COPY.messageCopied}</span>
-        ) : (
-          <span className="message-copy-hint" aria-hidden="true">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="message-copy-button"
+          aria-label={copied ? COPY.messageCopied : COPY.copyMessage}
+          onClick={() => void copy()}
+        >
+          {copied ? (
+            <Check size={16} aria-hidden="true" />
+          ) : (
+            <Copy size={16} aria-hidden="true" />
+          )}
+          {copied ? <span aria-hidden="true">{COPY.messageCopied}</span> : null}
+        </Button>
+      </span>
+      {hint.visible &&
+        createPortal(
+          <span
+            ref={hint.hintRef}
+            className="message-copy-hint"
+            aria-hidden="true"
+            onMouseEnter={hint.showHover}
+            onMouseLeave={(event) => {
+              if (
+                !hint.buttonRef.current?.contains(
+                  event.relatedTarget as Node | null,
+                )
+              )
+                hint.setHovered(false);
+            }}
+          >
             {COPY.copyMessage}
-          </span>
+          </span>,
+          portalTarget,
         )}
-      </Button>
       <span
         role="status"
         className={status === 'error' ? 'message-copy-error' : 'sr-only'}

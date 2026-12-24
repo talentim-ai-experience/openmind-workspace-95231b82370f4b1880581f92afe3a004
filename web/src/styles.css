@@ -378,6 +378,10 @@ button svg {
   background: var(--user);
   color: var(--ink);
 }
+.message-copy-anchor {
+  display: inline-flex;
+  max-width: 100%;
+}
 .message-copy-button.om-button {
   width: auto;
   min-width: 40px;
@@ -386,11 +390,17 @@ button svg {
   text-align: start;
 }
 .message-copy-hint {
-  display: none;
-}
-.message-copy-button:hover .message-copy-hint,
-.message-copy-button:focus-visible .message-copy-hint {
-  display: inline;
+  position: fixed;
+  z-index: 20;
+  max-width: calc(100vw - 16px);
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--composer);
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .message-copy-error {
   flex-basis: 100%;
