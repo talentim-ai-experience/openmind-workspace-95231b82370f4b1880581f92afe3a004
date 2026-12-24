@@ -575,8 +575,11 @@ button svg {
 }
 @media (max-width: 640px) {
   .chat-header {
-    height: 76px;
-    padding: 0 20px;
+    min-height: 76px;
+    height: auto;
+    padding: 10px 20px;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .chat-header nav {
     gap: 2px;

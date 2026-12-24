@@ -141,6 +141,7 @@ test('copies assistant text with the keyboard', async ({ page }) => {
   await page.getByRole('textbox').press('Enter');
   const copy = page.getByRole('button', { name: 'Copy response' });
   await expect(copy).toHaveCount(1);
+  expect(await page.evaluate(() => 'copiedText' in window)).toBe(false);
   await expect(
     page
       .locator('.message-user')
@@ -159,6 +160,53 @@ test('copies assistant text with the keyboard', async ({ page }) => {
   await expect(copy).toBeVisible({ timeout: 5000 });
   await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+});
+test('keeps copy feedback usable at laptop and narrow widths with larger text', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async () => {} },
+    });
+  });
+  await page.route('**/api/auth/session', (route) =>
+    route.fulfill({
+      json: { user: { id: 'user', email: 'reader@example.test' } },
+    }),
+  );
+  await page.route('**/api/chat/messages', (route) =>
+    route.fulfill({ json: { answer: 'A synthetic response.' } }),
+  );
+  await page.goto('/');
+  await page
+    .getByRole('textbox', { name: 'Message OpenMind' })
+    .fill('Question');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  const copy = page.getByRole('button', { name: 'Copy response' });
+  await expect(copy).toBeVisible();
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '24px';
+    });
+    await page.getByRole('textbox', { name: 'Message OpenMind' }).focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(copy).toBeFocused();
+    await expect(copy.getByText('Copy response')).toBeVisible();
+    await page.keyboard.press('Enter');
+    const copied = page.getByRole('button', { name: 'Copied' });
+    await expect(copied).toBeVisible();
+    const box = await copied.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    await expect(page.locator('body')).toHaveJSProperty(
+      'scrollWidth',
+      await page.locator('body').evaluate((element) => element.clientWidth),
+    );
+    await expect(copy).toBeVisible({ timeout: 5000 });
+  }
 });
 test('renders registration, validates the password and returns to sign-in', async ({
   page,
