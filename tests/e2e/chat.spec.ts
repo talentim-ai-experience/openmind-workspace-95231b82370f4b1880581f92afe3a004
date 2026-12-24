@@ -45,9 +45,13 @@ test('keeps context in memory and clears it on refresh without losing the sessio
     name: 'Unhelpful response',
     exact: true,
   });
+  const copy = page.getByRole('button', { name: 'Copy response' });
   await expect(helpful).toHaveAttribute('aria-pressed', 'false');
   await expect(unhelpful).toHaveAttribute('aria-pressed', 'false');
   await composer.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(copy).toBeFocused();
+  await expect(copy.getByText('Copy response')).toBeVisible();
   await page.keyboard.press('Shift+Tab');
   await expect(unhelpful).toBeFocused();
   await page.keyboard.press('Shift+Tab');
@@ -112,6 +116,49 @@ test('shows recoverable errors and renders untrusted assistant markup as text', 
   await expect(page.getByText('Helpful', { exact: true })).toBeVisible();
   await expect(page.locator('article img')).toHaveCount(0);
   await expect(page.getByText('Question', { exact: true })).toHaveCount(1);
+});
+test('copies assistant text with the keyboard', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          (window as unknown as { copiedText: string }).copiedText = text;
+        },
+      },
+    });
+  });
+  await page.route('**/api/auth/session', (route) =>
+    route.fulfill({
+      json: { user: { id: 'user', email: 'reader@example.test' } },
+    }),
+  );
+  await page.route('**/api/chat/messages', (route) =>
+    route.fulfill({ json: { answer: '**A thoughtful answer**' } }),
+  );
+  await page.goto('/');
+  await page.getByRole('textbox').fill('Question');
+  await page.getByRole('textbox').press('Enter');
+  const copy = page.getByRole('button', { name: 'Copy response' });
+  await expect(copy).toHaveCount(1);
+  await expect(
+    page
+      .locator('.message-user')
+      .getByRole('button', { name: 'Copy response' }),
+  ).toHaveCount(0);
+  await copy.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { copiedText: string }).copiedText,
+      ),
+    )
+    .toBe('**A thoughtful answer**');
+  await expect(copy).toBeVisible({ timeout: 5000 });
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
 });
 test('renders registration, validates the password and returns to sign-in', async ({
   page,
