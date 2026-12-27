@@ -5,6 +5,33 @@ import { describe, expect, it } from 'vitest';
 import { RichTextContent } from './rich-text-content';
 
 describe('RichTextContent', () => {
+  it('renders inline code without backtick delimiters', () => {
+    const { container } = render(
+      <RichTextContent content={'Run `npm test` to check changes.'} />,
+    );
+
+    const paragraph = container.querySelector('p');
+    expect(paragraph?.textContent).toBe('Run npm test to check changes.');
+    const code = paragraph?.querySelectorAll('code');
+    expect(code).toHaveLength(1);
+    expect(code?.[0].textContent).toBe('npm test');
+  });
+
+  it('renders multiple inline code spans as separate elements', () => {
+    const { container } = render(
+      <RichTextContent content={'Use `firstName` and `lastName` together.'} />,
+    );
+
+    const paragraph = container.querySelector('p');
+    expect(paragraph?.textContent).toBe('Use firstName and lastName together.');
+    const code = paragraph?.querySelectorAll('code');
+    expect(code).toHaveLength(2);
+    expect(Array.from(code ?? [], (element) => element.textContent)).toEqual([
+      'firstName',
+      'lastName',
+    ]);
+  });
+
   it('renders saved Markdown as formatted read-only content', () => {
     render(
       <RichTextContent content={'## Idea outline\n\nUse **TypeScript**.'} />,
