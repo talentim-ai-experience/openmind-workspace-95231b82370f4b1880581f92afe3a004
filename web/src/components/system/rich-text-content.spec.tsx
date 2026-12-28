@@ -5,6 +5,46 @@ import { describe, expect, it } from 'vitest';
 import { RichTextContent } from './rich-text-content';
 
 describe('RichTextContent', () => {
+  it.each(['---', '----', '------   ', '  ---  '])(
+    'renders divider %s between adjacent paragraphs',
+    (divider) => {
+      const { container } = render(
+        <RichTextContent content={`Before\n${divider}\nAfter`} />,
+      );
+      const blocks = container.firstElementChild?.children;
+      expect(Array.from(blocks ?? [], (block) => block.tagName)).toEqual([
+        'P',
+        'HR',
+        'P',
+      ]);
+      expect(container.textContent).toBe('BeforeAfter');
+    },
+  );
+
+  it.each(['-', '--', '--- text'])(
+    'keeps non-divider line %s as text',
+    (line) => {
+      const { container } = render(<RichTextContent content={line} />);
+      expect(container.querySelector('hr')).toBeNull();
+      expect(container.querySelector('p')?.textContent).toBe(line);
+    },
+  );
+
+  it('preserves existing list and inline formatting for other divider-like syntax', () => {
+    const { container } = render(<RichTextContent content={'- - -\n\n***'} />);
+    expect(container.querySelector('hr')).toBeNull();
+    expect(container.querySelector('li')?.textContent).toBe('- -');
+    expect(container.querySelector('p')?.textContent).toBe('*');
+  });
+
+  it('keeps divider syntax inside fenced code and renders consecutive dividers', () => {
+    const { container } = render(
+      <RichTextContent content={'```\n---\n```\n---\n----'} />,
+    );
+    expect(container.querySelector('pre code')?.textContent).toBe('---');
+    expect(container.querySelectorAll('hr')).toHaveLength(2);
+  });
+
   it('renders inline code without backtick delimiters', () => {
     const { container } = render(
       <RichTextContent content={'Run `npm test` to check changes.'} />,

@@ -24,6 +24,10 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+export const Divider: Story = {
+  args: { content: 'First perspective\n---\nSecond perspective' },
+};
+
 export const Compact: Story = {
   args: {
     variant: 'compact',

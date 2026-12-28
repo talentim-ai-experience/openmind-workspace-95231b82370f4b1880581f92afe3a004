@@ -11,6 +11,8 @@ export function MarkdownBlockView({ block }: { block: MarkdownBlock }) {
           <code>{block.text}</code>
         </pre>
       );
+    case 'divider':
+      return <hr className="my-4 border-t border-[#e2e8f0]" />;
     case 'heading':
       return (
         <h2 className="text-xl font-bold leading-8 text-[#111827]">

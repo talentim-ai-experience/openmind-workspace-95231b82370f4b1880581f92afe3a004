@@ -1,5 +1,6 @@
 export type MarkdownBlock =
   | { type: 'code'; text: string }
+  | { type: 'divider' }
   | { type: 'heading'; text: string }
   | { type: 'orderedList'; items: string[] }
   | { type: 'paragraph'; text: string }

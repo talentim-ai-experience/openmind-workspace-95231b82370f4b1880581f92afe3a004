@@ -26,6 +26,12 @@ export function parseMarkdownBlocks(
       continue;
     }
 
+    if (isDivider(trimmed)) {
+      blocks.push({ type: 'divider' });
+      index += 1;
+      continue;
+    }
+
     if (trimmed.startsWith('## ')) {
       blocks.push({ type: 'heading', text: trimmed.slice(3).trim() });
       index += 1;
@@ -97,9 +103,14 @@ function isParagraphLine(line: string) {
     !trimmed.startsWith('```') &&
     !trimmed.startsWith('## ') &&
     !trimmed.startsWith('> ') &&
+    !isDivider(trimmed) &&
     !isUnorderedListItem(trimmed) &&
     !isOrderedListItem(trimmed)
   );
+}
+
+function isDivider(value: string) {
+  return /^---+\s*$/.test(value);
 }
 
 function isUnorderedListItem(value: string) {
